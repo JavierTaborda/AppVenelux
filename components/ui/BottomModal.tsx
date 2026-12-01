@@ -1,9 +1,10 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, type ComponentRef } from "react";
 import {
   Keyboard,
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StatusBar,
   View,
   useWindowDimensions,
@@ -31,6 +32,7 @@ type BottomModalProps = {
   visible: boolean;
   onClose: () => void;
   heightPercentage?: number;
+  scrollable?: boolean;
   children: React.ReactNode;
 };
 
@@ -48,6 +50,7 @@ export default function BottomModal({
   onClose,
   children,
   heightPercentage = 0.8,
+  scrollable = false,
 }: BottomModalProps) {
   const insets = useSafeAreaInsets();
   const { fontScale, height: windowHeight } = useWindowDimensions();
@@ -67,7 +70,7 @@ export default function BottomModal({
   const { isDark } = useThemeStore();
   const translateY = useSharedValue(modalHeight);
   const keyboardOffset = useSharedValue(0);
-  const targetRef = useRef<React.ComponentRef<typeof View> | null>(null);
+  const targetRef = useRef<ComponentRef<typeof View>>(null);
   const MIN_MODAL_HEIGHT = 120 + insets.bottom;
 
   const [keyboardHeight, setKeyboardHeight] = useState(0);
@@ -127,6 +130,8 @@ export default function BottomModal({
   const dragGesture = Gesture.Pan()
     .onUpdate((event) => {
       if (event.translationY > 0) {
+        // Reanimated shared values are intentionally mutable inside worklets.
+        // eslint-disable-next-line react-hooks/immutability
         translateY.value = event.translationY;
       }
     })
@@ -134,6 +139,7 @@ export default function BottomModal({
       if (event.translationY > 120 || event.velocityY > 800) {
         scheduleOnRN(onClose);
       } else {
+        // eslint-disable-next-line react-hooks/immutability
         translateY.value = withSpring(0, ANIMATION_CONFIG);
       }
     });
@@ -163,6 +169,34 @@ export default function BottomModal({
     if (keyboardHeight > 0) Keyboard.dismiss();
     return false;
   };
+
+  const content = scrollable ? (
+    <ScrollView
+      style={{ flex: 1, minHeight: 0 }}
+      contentContainerStyle={{
+        flexGrow: 1,
+        paddingBottom: contentPaddingBottom,
+      }}
+      showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      onStartShouldSetResponderCapture={dismissKeyboardIfOpen}
+    >
+      {children}
+    </ScrollView>
+  ) : (
+    <View
+      style={{
+        flex: 1,
+        minHeight: 0,
+        flexShrink: 1,
+        paddingBottom: contentPaddingBottom,
+        overflow: "hidden",
+      }}
+      onStartShouldSetResponderCapture={dismissKeyboardIfOpen}
+    >
+      {children}
+    </View>
+  );
 
   return (
     <Modal
@@ -238,14 +272,10 @@ export default function BottomModal({
                 style={{
                   flex: 1,
                   paddingHorizontal: 20,
-                  // Ensure content never sits behind the Android nav bar or
-                  // the iOS home indicator.
-                  paddingBottom: contentPaddingBottom,
-                  overflow: "hidden",
+                  minHeight: 0,
                 }}
-                onStartShouldSetResponderCapture={dismissKeyboardIfOpen}
               >
-                {children}
+                {content}
               </View>
             </AnimatedView>
           </View>
@@ -315,14 +345,10 @@ export default function BottomModal({
                 style={{
                   flex: 1,
                   paddingHorizontal: 20,
-                  // Ensure content never sits behind the Android nav bar or
-                  // the iOS home indicator.
-                  paddingBottom: contentPaddingBottom,
-                  overflow: "hidden",
+                  minHeight: 0,
                 }}
-                onStartShouldSetResponderCapture={dismissKeyboardIfOpen}
               >
-                {children}
+                {content}
               </View>
             </AnimatedView>
           </View>

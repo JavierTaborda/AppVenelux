@@ -3,13 +3,13 @@ import { FontAwesome5 } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
-    Alert,
-    Pressable,
-    ScrollView,
-    Text,
-    TextInput,
-    useWindowDimensions,
-    View,
+  Alert,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  useWindowDimensions,
+  View,
 } from "react-native";
 
 import { useRequest } from "../hooks/useRequest";
@@ -179,22 +179,8 @@ export default function ProductDetail({ productId, item, onClose }: Props) {
               {found.codigomaterial} - {productLabel}
             </Text>
           </View>
-
-          {/* INFO CARD */}
-          <View className="bg-componentbg dark:bg-dark-componentbg rounded-3xl px-4 py-3 border border-zinc-100 dark:border-zinc-800">
-            <Text className="text-base font-extrabold text-foreground dark:text-dark-foreground mb-1">
-              Detalles
-            </Text>
-            <DetailRow label="Unidad" value={found.unidad} />
-            <DetailRow label="Línea" value={found.linea} />
-            <DetailRow label="Sublínea" value={found.sublinea} />
-            <DetailRow label="Marca" value={found.marca} />
-            <DetailRow label="No. de Parte" value={found.noparte} />
-            <DetailRow label="Disponibles" value="-" isLast />
-          </View>
-
           {/* QTY */}
-          <View className="mt-3 rounded-3xl bg-componentbg dark:bg-dark-componentbg border border-zinc-100 dark:border-zinc-800 px-4 py-3">
+          <View className="mt-2 mb-2 rounded-3xl bg-componentbg dark:bg-dark-componentbg border border-zinc-100 dark:border-zinc-800 px-4 py-3">
             <View className="flex-row items-center justify-between mb-3">
               <View>
                 <Text className="text-base font-extrabold text-foreground dark:text-dark-foreground">
@@ -277,6 +263,18 @@ export default function ProductDetail({ productId, item, onClose }: Props) {
                 />
               </Pressable>
             </View>
+          </View>
+          {/* INFO CARD */}
+          <View className="bg-componentbg dark:bg-dark-componentbg rounded-3xl px-4 py-3 border border-zinc-100 dark:border-zinc-800">
+            <Text className="text-base font-extrabold text-foreground dark:text-dark-foreground mb-1">
+              Detalles
+            </Text>
+            <DetailRow label="Unidad" value={found.unidad} />
+            {/* <DetailRow label="Línea" value={found.linea} />
+            <DetailRow label="Sublínea" value={found.sublinea} /> */}
+            <DetailRow label="Marca" value={found.marca} />
+            <DetailRow label="No. de Parte" value={found.noparte} />
+            {/* <DetailRow label="Disponibles" value="-" isLast /> */}
           </View>
         </View>
       </ScrollView>

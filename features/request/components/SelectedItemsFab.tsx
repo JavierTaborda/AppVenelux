@@ -6,6 +6,8 @@ import ProductDetail from "@/features/request/components/ProductDetail";
 import { useRequest } from "@/features/request/hooks/useRequest";
 import { useSelectedItemsStore } from "@/features/request/stores/useSelectedItemsStore";
 import type { VeneluxMaterial } from "@/features/request/types/request";
+import { useThemeStore } from "@/stores/useThemeStore";
+import { appTheme } from "@/utils/appTheme";
 import { Ionicons } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
 import { useRouter } from "expo-router";
@@ -26,6 +28,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 export default function SelectedItemsFab() {
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
+  const isDark = useThemeStore((s) => s.isDark);
   const router = useRouter();
   const { materials } = useRequest({ autoFetchRequests: false });
   const selected = useSelectedItemsStore((s) => s.selected);
@@ -34,6 +37,7 @@ export default function SelectedItemsFab() {
   const upsertCustomItem = useSelectedItemsStore((s) => s.upsertCustomItem);
   const incByItem = useSelectedItemsStore((s) => s.incByItem);
   const decByItem = useSelectedItemsStore((s) => s.decByItem);
+  const removeByItem = useSelectedItemsStore((s) => s.removeByItem);
   const clear = useSelectedItemsStore((s) => s.clear);
 
   const [visible, setVisible] = useState(false);
@@ -86,7 +90,7 @@ export default function SelectedItemsFab() {
     if (totalQty === 0) return;
     Alert.alert(
       "Vaciar bolsa",
-      "¿Estás seguro de que quieres quitar todos los artículos?",
+      `¿Quieres quitar ${totalQty} ${totalQty === 1 ? "unidad" : "unidades"} de ${distinctCount} ${distinctCount === 1 ? "producto" : "productos"}?`,
       [
         { text: "Cancelar", style: "cancel" },
         {
@@ -101,6 +105,27 @@ export default function SelectedItemsFab() {
                 ToastAndroid.SHORT,
                 ToastAndroid.BOTTOM,
               );
+            }
+          },
+        },
+      ],
+    );
+  };
+
+  const handleRemoveItem = (item: VeneluxMaterial) => {
+    const quantity = getQuantityByItem(item);
+    Alert.alert(
+      "Quitar artículo",
+      `Se quitarán ${quantity} ${quantity === 1 ? "unidad" : "unidades"} de "${item.material}" de la bolsa.`,
+      [
+        { text: "Cancelar", style: "cancel" },
+        {
+          text: "Quitar",
+          style: "destructive",
+          onPress: () => {
+            removeByItem(item);
+            if (Platform.OS === "android") {
+              ToastAndroid.show("Artículo quitado", ToastAndroid.SHORT);
             }
           },
         },
@@ -144,16 +169,23 @@ export default function SelectedItemsFab() {
         <Animated.View
           entering={FadeInDown.duration(220)}
           exiting={FadeOutDown.duration(180)}
-          className="absolute right-4 bottom-48 z-50"
+          style={[
+            styles.fabButton,
+            {
+              right: 16,
+              bottom: 192,
+              backgroundColor: appTheme.primary.DEFAULT,
+            },
+          ]}
         >
           <Pressable
-            className="bg-primary rounded-full w-16 h-16 items-center justify-center shadow-2xl"
+            style={styles.fabPressable}
             onPress={() => setVisible(true)}
             accessibilityRole="button"
             accessibilityLabel={`Ver bolsa, ${distinctCount} artículos`}
             android_ripple={{
               color: "rgba(255,255,255,0.08)",
-              borderless: true,
+              borderless: false,
             }}
           >
             <Ionicons name="bag" size={22} color="white" />
@@ -167,16 +199,25 @@ export default function SelectedItemsFab() {
       <Animated.View
         entering={FadeInDown.duration(220)}
         exiting={FadeOutDown.duration(180)}
-        className={`absolute z-50 ${hasItems ? "right-24 bottom-48" : "right-4 bottom-48"}`}
+        style={[
+          styles.fabButton,
+          {
+            right: hasItems ? 86 : 16,
+            bottom: 192,
+            backgroundColor: isDark
+              ? appTheme.dark.secondary.DEFAULT
+              : appTheme.secondary.DEFAULT,
+          },
+        ]}
       >
         <Pressable
-          className="bg-secondary dark:bg-dark-secondary rounded-full w-16 h-16 items-center justify-center shadow-2xl"
+          style={styles.fabPressable}
           onPress={() => setNewItemVisible(true)}
           accessibilityRole="button"
           accessibilityLabel="Agregar material nuevo"
           android_ripple={{
             color: "rgba(255,255,255,0.08)",
-            borderless: true,
+            borderless: false,
           }}
         >
           <Ionicons name="add" size={24} color="white" />
@@ -185,8 +226,7 @@ export default function SelectedItemsFab() {
 
       {visible && (
         <View
-          style={StyleSheet.absoluteFill}
-          className="z-50"
+          style={[StyleSheet.absoluteFill, { zIndex: 50, elevation: 50 }]}
           pointerEvents="box-none"
         >
           <BlurView intensity={38} tint="dark" style={StyleSheet.absoluteFill}>
@@ -196,11 +236,19 @@ export default function SelectedItemsFab() {
           <Animated.View
             entering={FadeInDown.duration(220)}
             exiting={FadeOutDown.duration(180)}
-            className="absolute left-0 right-0 bottom-20 rounded-3xl overflow-hidden border border-neutral-200/70 dark:border-neutral-800/80 bg-componentbg dark:bg-dark-componentbg"
+            className="rounded-3xl overflow-hidden border border-neutral-200/70 dark:border-neutral-800/80 bg-componentbg dark:bg-dark-componentbg"
             style={{
+              position: "absolute",
+              left: 10,
+              right: 0,
               top: topOffset,
               bottom: bottomOffset,
               maxHeight: maxPanelHeight,
+              zIndex: 99,
+              elevation: 51,
+              backgroundColor: isDark
+                ? appTheme.dark.componentbg
+                : appTheme.componentbg,
             }}
           >
             <View className="flex-1">
@@ -210,7 +258,9 @@ export default function SelectedItemsFab() {
                     Resumen
                   </Text>
                   <Text className="text-sm font-semibold text-neutral-600 dark:text-neutral-400">
-                    {distinctCount} artículos
+                    {distinctCount}{" "}
+                    {distinctCount === 1 ? "producto" : "productos"} · {totalQty}{" "}
+                    {totalQty === 1 ? "unidad" : "unidades"}
                   </Text>
                 </View>
 
@@ -280,77 +330,101 @@ export default function SelectedItemsFab() {
                   renderItem={({ item }) => {
                     const itemQty = getQuantityByItem(item);
                     return (
-                      <View className="flex-row items-center justify-between py-4 border-b border-neutral-100 dark:border-neutral-800 bg-componentbg dark:bg-dark-componentbg rounded-3xl px-3 mb-2">
+                      <View className="mb-3 flex-row items-center rounded-2xl border border-neutral-200/80 bg-componentbg px-3 py-3 dark:border-neutral-800 dark:bg-dark-componentbg">
                         <Pressable
                           onPress={() => setDetailItem(item)}
-                          className="flex-row items-center flex-1 pr-3"
+                          accessibilityRole="button"
+                          accessibilityLabel={`Ver detalle de ${item.material}`}
+                          accessibilityHint="Abre el detalle del producto"
+                          android_ripple={{
+                            color: "rgba(0,0,0,0.06)",
+                            borderless: false,
+                          }}
+                          className="flex-1 flex-row items-center pr-2"
                         >
-                          <View className="w-24 h-24 rounded-xl overflow-hidden bg-neutral-100 border border-neutral-200/50">
+                          <View className="h-20 w-20 overflow-hidden rounded-xl border border-neutral-200/50 bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-800">
                             <CustomImagen img={item.imagen1 ?? ""} />
                           </View>
-                          <View className="ml-3 flex-1 justify-center">
+                          <View className="ml-3 flex-1">
                             <Text
-                              className="text-sm font-semibold text-neutral-900 dark:text-neutral-100"
-                              numberOfLines={2}
-                            >
-                              {item.codigomaterial} - {item.material}
-                            </Text>
-                            {/* <Text className="text-sm text-neutral-800 font-medium mt-0.5">
-                              {item.linea} · {item.sublinea}
-                            </Text> */}
-                            <Text
-                              className="text-[13px] text-neutral-600 mt-1"
+                              className="text-[11px] font-semibold uppercase tracking-wide text-secondary dark:text-dark-secondary"
                               numberOfLines={1}
                             >
-                              {item.marca}{" "}
-                              {item.noparte ? `· ${item.noparte}` : ""}
+                              {item.codigomaterial}
+                            </Text>
+                            <Text
+                              className="mt-0.5 text-sm font-semibold text-neutral-900 dark:text-neutral-100"
+                              numberOfLines={2}
+                            >
+                              {item.material}
+                            </Text>
+                            <Text
+                              className="mt-1 text-xs text-neutral-600 dark:text-neutral-400"
+                              numberOfLines={1}
+                            >
+                              {[item.marca, item.noparte || item.nroparte]
+                                .filter(Boolean)
+                                .join(" · ")}
                             </Text>
                           </View>
                         </Pressable>
-                        <View className="flex-col items-center rounded-full">
-                          <View className="p-2 items-center justify-center">
-                            <Text className="text-[11px] font-bold text-neutral-600 dark:text-neutral-300">
-                              {item.unidad}
-                            </Text>
-                          </View>
 
-                          <View className="flex-row items-center bg-neutral-100 dark:bg-neutral-800 rounded-full p-1 border border-neutral-200/40">
+                        <View className="items-center">
+                          <Text className="mb-1 text-[9px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+                            {item.unidad}
+                          </Text>
+                          <View className="flex-row items-center rounded-full border border-neutral-200/60 bg-neutral-100 p-1 dark:border-neutral-700 dark:bg-neutral-800">
                             <Pressable
-                              className="w-10 h-10 items-center justify-center rounded-full active:bg-neutral-200 dark:active:bg-neutral-700"
+                              className="h-7 w-7 items-center justify-center rounded-full active:bg-neutral-200 dark:active:bg-neutral-700"
                               onPress={() => decByItem(item)}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Restar una unidad de ${item.material}`}
+                              accessibilityHint="Reduce la cantidad en uno"
                             >
-                              {itemQty === 1 ? (
-                                <Ionicons
-                                  name="trash-outline"
-                                  size={18}
-                                  color="#6B7280"
-                                />
-                              ) : (
-                                <Ionicons
-                                  name="remove"
-                                  size={18}
-                                  color="#1F2937"
-                                  className="dark:text-white"
-                                />
-                              )}
+                              <Ionicons
+                                name="remove"
+                                size={18}
+                                color={isDark ? "#F3F4F6" : "#1F2937"}
+                              />
                             </Pressable>
 
-                            <Text className="w-8 text-center font-bold text-sm text-neutral-800 dark:text-neutral-100">
+                            <Text
+                              className="w-6 text-center text-sm font-bold text-neutral-800 dark:text-neutral-100"
+                              accessibilityLabel={`${itemQty} unidades`}
+                            >
                               {itemQty}
                             </Text>
 
                             <Pressable
-                              className="w-10 h-10 items-center justify-center rounded-full bg-white dark:bg-neutral-700 shadow-sm active:bg-neutral-100"
+                              className="h-7 w-7 items-center justify-center rounded-full bg-white shadow-sm active:bg-neutral-100 dark:bg-neutral-700"
                               onPress={() => incByItem(item)}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Agregar una unidad de ${item.material}`}
+                              accessibilityHint="Aumenta la cantidad en uno"
                             >
                               <Ionicons
                                 name="add"
                                 size={18}
-                                color="#1F2937"
-                                className="dark:text-white"
+                                color={isDark ? "#F3F4F6" : "#1F2937"}
                               />
                             </Pressable>
                           </View>
+                          <Pressable
+                            className="mt-2 h-8 flex-row items-center justify-center gap-1 rounded-full bg-red-50 px-2.5 active:bg-red-100 dark:bg-red-950/50 dark:active:bg-red-900/60"
+                            onPress={() => handleRemoveItem(item)}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Eliminar todas las unidades de ${item.material}`}
+                            accessibilityHint="Solicita confirmación antes de quitar el artículo"
+                          >
+                            <Ionicons
+                              name="trash-outline"
+                              size={15}
+                              color={isDark ? "#F87171" : "#DC2626"}
+                            />
+                            <Text className="text-xs font-semibold text-red-700 dark:text-red-300">
+                              Quitar
+                            </Text>
+                          </Pressable>
                         </View>
                       </View>
                     );
@@ -398,3 +472,28 @@ export default function SelectedItemsFab() {
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  fabButton: {
+    position: "absolute",
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 50,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 50,
+  },
+  fabPressable: {
+    width: "100%",
+    height: "100%",
+    borderRadius: 32,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "transparent",
+  },
+});
